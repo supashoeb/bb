@@ -1,0 +1,39 @@
+name: Trading Bot - Asset Scanner
+
+on:
+  schedule:
+    # Run every 5 minutes
+    - cron: '*/5 * * * *'
+  
+  # Allow manual trigger from GitHub Actions UI
+  workflow_dispatch:
+
+jobs:
+  scan-assets:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Trigger Asset Scanner
+        run: |
+          response=$(curl -s -w "\n%{http_code}" -X POST \
+            https://gqyesznnrbjrkuiekayk.supabase.co/functions/v1/asset-scanner \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json")
+          
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          
+          echo "HTTP Status: $http_code"
+          echo "Response: $body"
+          
+          if [ "$http_code" -ne 200 ]; then
+            echo "❌ Asset scanner failed with status $http_code"
+            exit 1
+          fi
+          
+          echo "✅ Asset scanner triggered successfully"
+      
+      - name: Log Execution
+        if: always()
+        run: |
+          echo "Scan executed at: $(date -u +"%Y-%m-%d %H:%M:%S UTC")"
